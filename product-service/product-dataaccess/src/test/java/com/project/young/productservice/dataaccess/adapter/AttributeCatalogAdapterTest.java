@@ -474,13 +474,14 @@ class AttributeCatalogAdapterTest {
     }
 
     @Test
-    void seedsLaptopMetadataWithoutCreatingProductSpecifications() {
+    void seeds_laptop_policies_for_attribute_aware_sample_products() {
         var laptop = categories.findAll().stream().filter(category -> category.getName().equals("Laptops"))
                 .findFirst().orElseThrow();
         assertThat(service.categoryPolicies(laptop.getId()))
                 .extracting(result -> result.attribute().getCode())
-                .containsExactly("ram_capacity", "storage_capacity", "color", "weight", "release_date");
-        assertThat(service.definitions()).hasSizeGreaterThanOrEqualTo(5);
+                .containsExactly("cpu_family", "ram_capacity", "storage_capacity", "color", "weight",
+                        "screen_size", "touchscreen", "release_date");
+        assertThat(service.definitions()).hasSizeGreaterThanOrEqualTo(8);
     }
 
     @Test

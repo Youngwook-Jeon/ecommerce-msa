@@ -75,6 +75,7 @@ class PublicProductFacetQueryRepositoryTest {
 
     @BeforeEach
     void setUp() {
+        testEntityManager.getEntityManager().createNativeQuery("DELETE FROM product_catalog_change_history").executeUpdate();
         productJpaRepository.deleteAll();
         testEntityManager.flush();
 

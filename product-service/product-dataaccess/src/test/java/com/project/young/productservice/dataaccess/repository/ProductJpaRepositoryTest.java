@@ -71,6 +71,7 @@ class ProductJpaRepositoryTest {
 
     @BeforeEach
     void setUp() {
+        testEntityManager.getEntityManager().createNativeQuery("DELETE FROM product_catalog_change_history").executeUpdate();
         productJpaRepository.deleteAll();
         testEntityManager.flush();
     }
@@ -403,7 +404,7 @@ class ProductJpaRepositoryTest {
 
             OptionGroupEntity globalOptionGroup = OptionGroupEntity.builder()
                     .id(UUID.randomUUID())
-                    .name("color")
+                    .name("test_visible_color")
                     .displayName("색상")
                     .status(OptionStatusEntity.ACTIVE)
                     .build();

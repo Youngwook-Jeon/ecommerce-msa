@@ -78,6 +78,7 @@ class ProductSearchInitialLoadIntegrationTest {
                 UUID.fromString("80000000-0000-0000-0000-000000000001"),
                 UUID.fromString("ffffffff-0000-0000-0000-000000000001"));
         transaction.executeWithoutResult(s -> {
+            entityManager.createNativeQuery("DELETE FROM product_catalog_change_history").executeUpdate();
             repository.deleteAll();
             entityManager.flush();
             entityManager.clear();

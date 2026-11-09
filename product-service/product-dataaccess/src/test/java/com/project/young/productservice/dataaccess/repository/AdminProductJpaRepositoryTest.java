@@ -74,6 +74,7 @@ class AdminProductJpaRepositoryTest {
 
     @BeforeEach
     void setUp() {
+        testEntityManager.getEntityManager().createNativeQuery("DELETE FROM product_catalog_change_history").executeUpdate();
         adminProductJpaRepository.deleteAll();
         testEntityManager.flush();
 
