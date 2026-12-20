@@ -6,6 +6,10 @@ import com.project.young.productservice.application.searchindex.model.ProductSea
 import com.project.young.productservice.dataaccess.config.OpenSearchProductProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
 import java.net.URI;
 import java.util.Set;
 import java.util.UUID;
@@ -23,7 +27,7 @@ class OpenSearchProductSynchronizationAdapterTest {
     private final ProductSearchSynchronizationTargetReader targets = mock(ProductSearchSynchronizationTargetReader.class);
     private final OpenSearchProductBulkWriter writer = mock(OpenSearchProductBulkWriter.class);
     private final ProductSearchIndexAliasPort aliases = mock(ProductSearchIndexAliasPort.class);
-    private final ProductSearchSynchronizationTargetReader.Target target = new ProductSearchSynchronizationTargetReader.Target(UUID.randomUUID(), "products-v1");
+    private final ProductSearchSynchronizationTargetReader.Target target = new ProductSearchSynchronizationTargetReader.Target(UUID.randomUUID(), "products-v1", 1);
     private final OpenSearchProductDocument document = ProductSearchInitialLoaderTest.document();
     private final UUID id = UUID.fromString(document.id());
     private final OpenSearchProductSynchronizationAdapter adapter = new OpenSearchProductSynchronizationAdapter(documents, targets, writer, aliases,
@@ -36,11 +40,22 @@ class OpenSearchProductSynchronizationAdapterTest {
         org.mockito.Mockito.lenient().when(aliases.readAlias("products-read")).thenReturn(new ProductSearchIndexAliasState(Set.of("products-v1"), true));
     }
 
-    @Test
-    void validTarget_writesPhysicalIndexAndChecksMetadataAgain() {
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2})
+    void validTarget_writes_the_document_for_its_mapping_version(int mappingVersion) {
+        var enriched = new OpenSearchProductDocument(document.id(), document.categoryId(), document.name(),
+                document.brand(), document.brandKey(), document.brandLabel(), document.description(),
+                document.mainImageUrl(), document.basePrice(), document.productStatus(), document.categoryStatus(),
+                document.createdAt(), document.catalogRevision(), document.documentReady(), List.of(),
+                List.of(new OpenSearchProductDocument.Variant("variant", "ACTIVE", document.basePrice(), null, List.of())));
+        when(targets.read()).thenReturn(new ProductSearchSynchronizationTargetReader.Target(
+                target.id(), target.indexName(), mappingVersion));
+        when(documents.read(id, 1L)).thenReturn(enriched);
+
         adapter.synchronize(id, 1L);
+
         verify(writer).verifyTarget("products-v1");
-        verify(writer).write(eq("products-v1"), eq(java.util.List.of(document)), any(Runnable.class));
+        verify(writer).write(eq("products-v1"), eq(List.of(mappingVersion == 1 ? document : enriched)), any(Runnable.class));
     }
 
     @Test
@@ -59,7 +74,7 @@ class OpenSearchProductSynchronizationAdapterTest {
 
     @Test
     void targetChangedAfterWrite_keepsKafkaRecordPending() {
-        when(targets.read()).thenReturn(target, new ProductSearchSynchronizationTargetReader.Target(UUID.randomUUID(), "products-v2"));
+        when(targets.read()).thenReturn(target, new ProductSearchSynchronizationTargetReader.Target(UUID.randomUUID(), "products-v2", 2));
         assertThatThrownBy(() -> adapter.synchronize(id, 1L)).isInstanceOf(ProductSearchSynchronizationDeferredException.class);
         verify(writer).write(eq("products-v1"), any(), any(Runnable.class));
     }

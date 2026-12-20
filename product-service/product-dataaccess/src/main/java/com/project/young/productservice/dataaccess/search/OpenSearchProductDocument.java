@@ -23,6 +23,12 @@ public record OpenSearchProductDocument(
         variants = variants == null ? List.of() : List.copyOf(variants);
     }
 
+    OpenSearchProductDocument withoutSpecificationsAndVariants() {
+        return new OpenSearchProductDocument(id, categoryId, name, brand, brandKey, brandLabel, description,
+                mainImageUrl, basePrice, productStatus, categoryStatus, createdAt, catalogRevision, documentReady,
+                List.of(), List.of());
+    }
+
     /** Effective attributes combine the product's fixed specifications with this variant's selected options. */
     public record Variant(String id, String status, BigDecimal price, String mainImageUrl, List<Attribute> attributes) {
         public Variant {

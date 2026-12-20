@@ -11,7 +11,7 @@ import java.util.UUID;
 
 @Component
 public class ProductSearchSynchronizationTargetReader {
-    public record Target(UUID id, String indexName) {
+    public record Target(UUID id, String indexName, int mappingVersion) {
     }
 
     private final ProductSearchIndexVersionJpaRepository versions;
@@ -27,6 +27,6 @@ public class ProductSearchSynchronizationTargetReader {
         }
         var active = versions.findByStatus(ProductSearchIndexStatus.ACTIVE)
                 .orElseThrow(() -> new ProductSearchSynchronizationDeferredException("No active search index"));
-        return new Target(active.getId(), active.getIndexName());
+        return new Target(active.getId(), active.getIndexName(), active.getMappingVersion());
     }
 }

@@ -36,11 +36,12 @@ public class OpenSearchProductSynchronizationAdapter implements ProductSearchSyn
         }
         var target = targets.read();
         var document = documents.read(productId, eventRevision);
+        var indexedDocument = target.mappingVersion() == 1 ? document.withoutSpecificationsAndVariants() : document;
         if (!aliases.readAlias(properties.index()).matches(target.indexName())) {
             throw new ProductSearchSynchronizationDeferredException("Read alias and active metadata differ");
         }
         writer.verifyTarget(target.indexName());
-        writer.write(target.indexName(), List.of(document), () -> {
+        writer.write(target.indexName(), List.of(indexedDocument), () -> {
             if (!target.equals(targets.read())) {
                 throw new ProductSearchSynchronizationDeferredException("Active index changed during synchronization");
             }

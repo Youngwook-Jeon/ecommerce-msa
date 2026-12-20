@@ -13,7 +13,9 @@ import java.util.List;
 @Component
 public class OpenSearchProductDocumentMapper {
 
-    public OpenSearchProductDocument toDocument(ProductEntity product, long revision) {
+    public OpenSearchProductDocument toDocument(ProductEntity product, long revision,
+                                                List<OpenSearchProductDocument.Attribute> specifications,
+                                                List<OpenSearchProductDocument.Variant> variants) {
         require(product != null, "product is required");
         require(product.getId() != null, "product.id is required");
         require(revision >= 1, "search revision must be positive");
@@ -44,7 +46,7 @@ public class OpenSearchProductDocumentMapper {
         return new OpenSearchProductDocument(product.getId().toString(), category.getId(),
                 product.getName(), brandLabel, brandKey, brandLabel, product.getDescription(), product.getMainImageUrl(),
                 price, product.getStatus().name(), category.getStatus().name(), product.getCreatedAt().toString(), revision, true,
-                List.of(), List.of());
+                specifications, variants);
     }
 
     private static void require(boolean condition, String message) {

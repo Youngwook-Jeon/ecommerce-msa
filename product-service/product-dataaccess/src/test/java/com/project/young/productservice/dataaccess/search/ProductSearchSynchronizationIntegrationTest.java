@@ -312,6 +312,6 @@ class ProductSearchSynchronizationIntegrationTest {
 
     @Configuration
     @Import({ProductDataAccessConfig.class, ProductRepositoryImpl.class, ProductAggregateMapper.class, ProductDataAccessMapper.class, ProductCatalogOutboxAdapter.class, ProductSearchSynchronizationReader.class,
-            ProductSearchSynchronizationTargetReader.class, OpenSearchProductDocumentMapper.class, ProductSearchCategoryNameReader.class})
+            ProductSearchSynchronizationTargetReader.class, ProductSearchDocumentAssembler.class, OpenSearchProductDocumentMapper.class, ProductSearchCategoryNameReader.class})
     static class Config { }
 }

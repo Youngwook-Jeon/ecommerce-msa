@@ -9,6 +9,7 @@ import com.project.young.productservice.dataaccess.enums.ProductStatusEntity;
 import com.project.young.productservice.dataaccess.mapper.OpenSearchProductDocumentMapper;
 import com.project.young.productservice.dataaccess.search.OpenSearchProductBulkWriter;
 import com.project.young.productservice.dataaccess.search.OpenSearchProductDocument;
+import com.project.young.productservice.dataaccess.search.ProductSearchDocumentAssembler;
 import com.project.young.productservice.dataaccess.search.ProductSearchIndexBatchReader;
 import com.project.young.productservice.dataaccess.search.ProductSearchInitialLoader;
 import jakarta.persistence.EntityManager;
@@ -124,7 +125,7 @@ class ProductSearchInitialLoadIntegrationTest {
     }
 
     @Configuration
-    @Import({ProductDataAccessConfig.class, ProductSearchIndexBatchReader.class, OpenSearchProductDocumentMapper.class})
+    @Import({ProductDataAccessConfig.class, ProductSearchDocumentAssembler.class, ProductSearchIndexBatchReader.class, OpenSearchProductDocumentMapper.class})
     static class Config {
         @Bean
         OpenSearchProductBulkWriter writer() {

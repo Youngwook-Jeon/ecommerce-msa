@@ -106,7 +106,9 @@ public class OpenSearchProductIndexBuildExecutionAdapter implements ProductSearc
                 if (stored == null || !stored.documentReady() || stored.catalogRevision() != sample.catalogRevision() || !sample.name().equals(stored.name()) || !java.util.Objects.equals(sample.categoryId(), stored.categoryId())
                         || !samePrice(sample.basePrice(), stored.basePrice())
                         || !java.util.Objects.equals(sample.brandKey(), stored.brandKey())
-                        || !java.util.Objects.equals(sample.description(), stored.description())) {
+                        || !java.util.Objects.equals(sample.description(), stored.description())
+                        || !sample.specifications().equals(stored.specifications())
+                        || !sample.variants().equals(stored.variants())) {
                     throw new IllegalStateException("Catalog sample document validation failed");
                 }
                 checkpoint.run();

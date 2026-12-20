@@ -21,6 +21,7 @@ import com.project.young.productservice.application.searchindex.model.ProductSea
 import java.time.Duration;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import com.project.young.productservice.application.service.ProductSearchIndexBuildExecutor;
+import com.project.young.productservice.dataaccess.search.ProductSearchDocumentAssembler;
 import com.project.young.productservice.dataaccess.search.ProductSearchIndexBatchReader;
 import com.project.young.productservice.dataaccess.search.ProductSearchIndexVerificationReader;
 import com.project.young.productservice.dataaccess.mapper.OpenSearchProductDocumentMapper;
@@ -326,7 +327,7 @@ class ProductSearchIndexRegistrationIntegrationTest {
     @Configuration
     @Import({ProductDataAccessConfig.class, ProductSearchCategoryNameReader.class, ProductSearchIndexMetadataAdapter.class,
             ProductSearchIndexMetadataMapper.class, AdminProductSearchIndexService.class, ProductSearchIndexBuildWorkAdapter.class,
-            ProductSearchIndexBatchReader.class, ProductSearchIndexVerificationReader.class, OpenSearchProductDocumentMapper.class})
+            ProductSearchDocumentAssembler.class, ProductSearchIndexBatchReader.class, ProductSearchIndexVerificationReader.class, OpenSearchProductDocumentMapper.class})
     static class Config {
     }
 }

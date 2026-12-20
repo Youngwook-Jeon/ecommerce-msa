@@ -115,7 +115,7 @@ class OpenSearchProductSearchIntegrationTest {
                 .name("이어폰").description("방수 지원").brand("\u00a0가 Example\u2003")
                 .basePrice(new BigDecimal("1.2000")).status(ProductStatusEntity.ACTIVE)
                 .createdAt(Instant.parse("2026-10-11T00:00:00.123Z")).build();
-        index(List.of(new OpenSearchProductDocumentMapper().toDocument(entity, 1)));
+        index(List.of(new OpenSearchProductDocumentMapper().toDocument(entity, 1, List.of(), List.of())));
         names.put(12L, "최신 카테고리");
         var result = search("방수", 12L, List.of(" 가 EXAMPLE "), "1.20", "1.20", "newest", 0, 24);
         assertThat(result.totalElements()).isEqualTo(1);
