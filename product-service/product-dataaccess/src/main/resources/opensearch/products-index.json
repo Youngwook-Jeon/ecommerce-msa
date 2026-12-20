@@ -28,7 +28,44 @@
       "basePrice": { "type": "scaled_float", "scaling_factor": 100 },
       "productStatus": { "type": "keyword" },
       "categoryStatus": { "type": "keyword" },
-      "createdAt": { "type": "date" }
+      "createdAt": { "type": "date" },
+      "specifications": {
+        "type": "object",
+        "properties": {
+          "attributeId": { "type": "keyword" },
+          "code": { "type": "keyword" },
+          "valueId": { "type": "keyword" },
+          "dataType": { "type": "keyword" },
+          "keywordValue": { "type": "keyword" },
+          "numberValue": { "type": "double" },
+          "booleanValue": { "type": "boolean" },
+          "dateValue": { "type": "date", "format": "strict_date" },
+          "source": { "type": "keyword" }
+        }
+      },
+      "variants": {
+        "type": "nested",
+        "properties": {
+          "id": { "type": "keyword" },
+          "status": { "type": "keyword" },
+          "price": { "type": "scaled_float", "scaling_factor": 100 },
+          "mainImageUrl": { "type": "keyword", "index": false },
+          "attributes": {
+            "type": "nested",
+            "properties": {
+              "attributeId": { "type": "keyword" },
+              "code": { "type": "keyword" },
+              "valueId": { "type": "keyword" },
+              "dataType": { "type": "keyword" },
+              "keywordValue": { "type": "keyword" },
+              "numberValue": { "type": "double" },
+              "booleanValue": { "type": "boolean" },
+              "dateValue": { "type": "date", "format": "strict_date" },
+              "source": { "type": "keyword" }
+            }
+          }
+        }
+      }
     }
   }
 }

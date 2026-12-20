@@ -8,7 +8,7 @@ import org.springframework.core.io.Resource;
 public record ProductSearchIndexMappingProperties(
         @DefaultValue("classpath:opensearch/products-index.json") Resource resource
 ) {
-    public static final int CURRENT_VERSION = 1;
+    public static final int CURRENT_VERSION = 2;
 
     public ProductSearchIndexMappingProperties {
         if (resource == null) {

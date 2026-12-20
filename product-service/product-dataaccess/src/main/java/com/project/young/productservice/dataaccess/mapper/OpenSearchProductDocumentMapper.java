@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 
 /** Builds a versioned search projection; products without a category remain hidden. */
 @Component
@@ -21,7 +22,7 @@ public class OpenSearchProductDocumentMapper {
         var category = product.getCategory();
         if (category == null) {
             return new OpenSearchProductDocument(product.getId().toString(), null, null, null, null, null, null, null, null,
-                    product.getStatus().name(), null, product.getCreatedAt().toString(), revision, false);
+                    product.getStatus().name(), null, product.getCreatedAt().toString(), revision, false, List.of(), List.of());
         }
         require(category.getId() != null && category.getId() > 0, "category.id must be positive");
         require(product.getName() != null && !product.getName().isBlank(), "product.name is required");
@@ -42,7 +43,8 @@ public class OpenSearchProductDocumentMapper {
                 "product.brand key exceeds 100 code points");
         return new OpenSearchProductDocument(product.getId().toString(), category.getId(),
                 product.getName(), brandLabel, brandKey, brandLabel, product.getDescription(), product.getMainImageUrl(),
-                price, product.getStatus().name(), category.getStatus().name(), product.getCreatedAt().toString(), revision, true);
+                price, product.getStatus().name(), category.getStatus().name(), product.getCreatedAt().toString(), revision, true,
+                List.of(), List.of());
     }
 
     private static void require(boolean condition, String message) {

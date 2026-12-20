@@ -66,6 +66,6 @@ class ProductSearchInitialLoaderTest {
 
     static OpenSearchProductDocument document() {
         return new OpenSearchProductDocument(UUID.randomUUID().toString(), 12L, "이어폰", "Example",
-                "example", "Example", "방수", null, new BigDecimal("10.00"), "ACTIVE", "ACTIVE", "2026-10-11T00:00:00Z", 1, true);
+                "example", "Example", "방수", null, new BigDecimal("10.00"), "ACTIVE", "ACTIVE", "2026-10-11T00:00:00Z", 1, true, List.of(), List.of());
     }
 }

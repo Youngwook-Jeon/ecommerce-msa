@@ -44,7 +44,7 @@ class OpenSearchProductIndexBuildExecutionAdapterTest {
     private final BigDecimal price = new BigDecimal("10.00");
     private final OpenSearchProductDocument sample = new OpenSearchProductDocument(
             UUID.randomUUID().toString(), 12L, "Sample", null, null, null, null, null,
-            price, "ACTIVE", "ACTIVE", "2026-10-14T00:00:00Z", 1, true);
+            price, "ACTIVE", "ACTIVE", "2026-10-14T00:00:00Z", 1, true, List.of(), List.of());
     private final Work work = new Work(null, ProductSearchIndexVersion.register(UUID.randomUUID(), 1, 1,
             "0".repeat(64), "admin", Instant.now()), null);
     private OpenSearchProductIndexBuildExecutionAdapter adapter;

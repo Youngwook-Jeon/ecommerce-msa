@@ -216,7 +216,7 @@ class OpenSearchProductSearchIntegrationTest {
         nameMatch = new OpenSearchProductDocument(nameMatch.id(), nameMatch.categoryId(),
                 nameMatch.name(), nameMatch.brand(), nameMatch.brandKey(), nameMatch.brandLabel(), nameMatch.description(),
                 nameMatch.mainImageUrl(), nameMatch.basePrice(), nameMatch.productStatus(), nameMatch.categoryStatus(),
-                "2026-10-09T00:00:00Z", 1, true);
+                "2026-10-09T00:00:00Z", 1, true, List.of(), List.of());
         index(List.of(nameMatch, descriptionMatch));
         assertThat(search("방수 이어폰", null, List.of(), null, null, null, 0, 24)
                 .content().getFirst().id().toString()).isEqualTo(nameMatch.id());
@@ -260,6 +260,6 @@ class OpenSearchProductSearchIntegrationTest {
     private static OpenSearchProductDocument doc(String name, String brand, String key, String description,
                                                   String price, long categoryId, String status, String categoryStatus) {
         return new OpenSearchProductDocument(UUID.randomUUID().toString(), categoryId, name, brand, key, brand,
-                description, null, new BigDecimal(price), status, categoryStatus, "2026-10-10T00:00:00Z", 1, true);
+                description, null, new BigDecimal(price), status, categoryStatus, "2026-10-10T00:00:00Z", 1, true, List.of(), List.of());
     }
 }
