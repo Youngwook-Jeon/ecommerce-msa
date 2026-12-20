@@ -16,6 +16,7 @@ import com.project.young.productservice.application.dto.command.SetCategoryAttri
 import com.project.young.productservice.application.dto.command.SetProductSpecificationCommand;
 import com.project.young.productservice.application.dto.command.UpdateProductStatusCommand;
 import com.project.young.productservice.application.dto.command.UpdateProductVariantCommand;
+import com.project.young.productservice.application.dto.event.ProductCatalogChangeType;
 import com.project.young.productservice.application.service.AttributeCatalogService;
 import com.project.young.productservice.application.exception.ProductVersionConflictException;
 import com.project.young.productservice.domain.exception.ProductDomainException;
@@ -132,6 +133,7 @@ class ProductSpecificationsIntegrationTest {
                 .andExpect(jsonPath("$.version").value(2))
                 .andExpect(jsonPath("$.specifications[0].attribute.id").value(fixture.attributeId().toString()))
                 .andExpect(jsonPath("$.specifications[0].value.textValue").value("16"));
+        assertLatestCatalogEvent(product, ProductCatalogChangeType.SPECIFICATION_CHANGED);
         long events = events(product);
         set(product, fixture, fixture.valueId()).andExpect(status().isNoContent());
         assertThat(version(product)).isEqualTo(2);
@@ -146,6 +148,7 @@ class ProductSpecificationsIntegrationTest {
         em.flush(); em.clear();
         mvc.perform(get("/admin/products/{id}/specifications", product)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.specifications").isEmpty());
+        assertLatestCatalogEvent(product, ProductCatalogChangeType.SPECIFICATION_CHANGED);
     }
 
     @Test
@@ -177,6 +180,7 @@ class ProductSpecificationsIntegrationTest {
         assertThat(version(fixedProduct)).isEqualTo(before);
         UUID optionProduct = draft(fixture.categoryId());
         products.addProductOptionGroup(optionProduct, option.command(), version(optionProduct));
+        assertLatestCatalogEvent(optionProduct, ProductCatalogChangeType.OPTION_CHANGED);
         set(optionProduct, fixture, fixture.valueId()).andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM product_attributes WHERE product_id = ?", Long.class, optionProduct)).isZero();
     }
@@ -188,8 +192,10 @@ class ProductSpecificationsIntegrationTest {
         UUID product = draft(fixture.categoryId());
         var added = products.addProductVariants(product, new AddProductVariantsCommand(List.of(
                 AddProductVariantCommand.builder().stockQuantity(5).selectedProductOptionValueIds(Set.of()).build())), version(product));
+        assertLatestCatalogEvent(product, ProductCatalogChangeType.VARIANT_CHANGED);
         products.updateProductVariant(product, added.getFirst().productVariantId(), UpdateProductVariantCommand.builder()
                 .status(ProductStatus.ACTIVE).stockQuantity(5).build(), version(product));
+        assertLatestCatalogEvent(product, ProductCatalogChangeType.VARIANT_CHANGED);
         long before = version(product);
         mvc.perform(patch("/admin/products/{id}/status", product).with(csrf()).param("expectedVersion", Long.toString(before))
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(UpdateProductStatusCommand.builder().status(ProductStatus.ACTIVE).build())))
@@ -417,6 +423,13 @@ class ProductSpecificationsIntegrationTest {
     private long events(UUID product) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) em.flush();
         return jdbc.queryForObject("SELECT count(*) FROM product_catalog_outbox WHERE product_id = ?", Long.class, product);
+    }
+
+    private void assertLatestCatalogEvent(UUID product, ProductCatalogChangeType type) {
+        em.flush();
+        assertThat(jdbc.queryForObject("""
+                SELECT change_type FROM product_catalog_outbox WHERE product_id = ? AND catalog_revision = ?
+                """, String.class, product, version(product))).isEqualTo(type.name());
     }
 
     private record Fixture(Long categoryId, UUID attributeId, UUID valueId) { }

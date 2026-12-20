@@ -250,7 +250,7 @@ class ProductSearchSynchronizationIntegrationTest {
             hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.readAllBytes()));
         }
         Instant now = Instant.now();
-        var version = new ProductSearchIndexVersion(UUID.randomUUID(), System.nanoTime(), index, 1, hash,
+        var version = new ProductSearchIndexVersion(UUID.randomUUID(), System.nanoTime(), index, ProductSearchIndexMappingProperties.CURRENT_VERSION, hash,
                 com.project.young.productservice.application.searchindex.model.ProductSearchIndexStatus.ACTIVE, "test", now, now, now);
         versions.saveAndFlush(new ProductSearchIndexMetadataMapper().toEntity(version, 0));
         try (var transport = ApacheHttpClient5TransportBuilder.builder(HttpHost.create(endpoint))
@@ -296,6 +296,114 @@ class ProductSearchSynchronizationIntegrationTest {
                 versions.deleteById(version.id());
             }
         }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "OPENSEARCH_TEST_ENDPOINT", matches = ".+")
+    void realOpenSearch_applies_specification_option_and_variant_changes() throws Exception {
+        productId = jdbc.queryForObject("SELECT id FROM products WHERE name = 'Aster Air 14'", UUID.class);
+        String index = "product-attribute-sync-test-" + UUID.randomUUID();
+        String alias = index + "-read";
+        URI endpoint = URI.create(System.getenv("OPENSEARCH_TEST_ENDPOINT"));
+        Instant now = Instant.now();
+        String hash;
+        try (var input = mapping.resource().getInputStream()) {
+            hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.readAllBytes()));
+        }
+        var version = new ProductSearchIndexVersion(UUID.randomUUID(), System.nanoTime(), index,
+                ProductSearchIndexMappingProperties.CURRENT_VERSION, hash,
+                com.project.young.productservice.application.searchindex.model.ProductSearchIndexStatus.ACTIVE, "test", now, now, now);
+        try (var transport = ApacheHttpClient5TransportBuilder.builder(HttpHost.create(endpoint))
+                .setMapper(new JacksonJsonpMapper(new ObjectMapper())).build()) {
+            var client = new OpenSearchClient(transport);
+            var properties = new OpenSearchProductProperties(endpoint, alias, 1000, 5000, 3, 10000);
+            var writer = new OpenSearchProductBulkWriter(client);
+            var aliases = new OpenSearchProductIndexAliasAdapter(client, mapping);
+            var synchronization = new OpenSearchProductSynchronizationAdapter(reader, targets, writer, aliases, properties);
+            versions.saveAndFlush(new ProductSearchIndexMetadataMapper().toEntity(version, 0));
+            try {
+                new OpenSearchProductIndexBuildExecutionAdapter(client, new ObjectMapper(), null, null,
+                        new CrossFieldsProductQueryBuilder(), properties, mapping, categoryNames)
+                        .create(new ProductSearchIndexBuildWorkPort.Work(null, version, null));
+                client.indices().putAlias(r -> r.index(index).name(alias).isWriteIndex(false));
+                synchronization.synchronize(productId, 1L);
+                var original = client.get(g -> g.index(alias).id(productId.toString()), OpenSearchProductDocument.class).source();
+                assertThat(original.variants()).hasSize(8);
+
+                change("""
+                        UPDATE product_attributes SET attribute_value_id = (
+                            SELECT id FROM attribute_values WHERE text_value = 'INTEL_CORE_ULTRA_7'
+                        ) WHERE product_id = ? AND attribute_id = (
+                            SELECT id FROM attribute_definitions WHERE code = 'cpu_family'
+                        )
+                        """, ProductCatalogChangeType.SPECIFICATION_CHANGED);
+                synchronizeLatestEvent(synchronization, ProductCatalogChangeType.SPECIFICATION_CHANGED);
+                var withNewCpu = client.get(g -> g.index(alias).id(productId.toString()), OpenSearchProductDocument.class).source();
+                assertThat(withNewCpu.catalogRevision()).isEqualTo(2);
+                assertThat(withNewCpu.specifications()).anyMatch(a -> "INTEL_CORE_ULTRA_7".equals(a.keywordValue()));
+                assertThat(withNewCpu.variants()).allSatisfy(v ->
+                        assertThat(v.attributes()).anyMatch(a -> "INTEL_CORE_ULTRA_7".equals(a.keywordValue())));
+
+                change("""
+                        UPDATE product_option_values SET status = 'INACTIVE'
+                        WHERE product_option_group_id IN (
+                            SELECT pg.id FROM product_option_groups pg
+                            JOIN option_groups og ON og.id = pg.option_group_id
+                            JOIN attribute_definitions a ON a.id = og.attribute_id
+                            WHERE pg.product_id = ? AND a.code = 'color'
+                        )
+                        """, ProductCatalogChangeType.OPTION_CHANGED);
+                synchronizeLatestEvent(synchronization, ProductCatalogChangeType.OPTION_CHANGED);
+                var withoutColor = client.get(g -> g.index(alias).id(productId.toString()), OpenSearchProductDocument.class).source();
+                assertThat(withoutColor.catalogRevision()).isEqualTo(3);
+                assertThat(withoutColor.variants()).allSatisfy(v ->
+                        assertThat(v.attributes()).noneMatch(a -> "color".equals(a.code())));
+
+                String removedId = withoutColor.variants().getFirst().id();
+                change("""
+                        UPDATE product_variants SET status = 'DELETED' WHERE id = (
+                            SELECT id FROM product_variants WHERE product_id = ? ORDER BY id LIMIT 1
+                        )
+                        """, ProductCatalogChangeType.VARIANT_CHANGED);
+                synchronizeLatestEvent(synchronization, ProductCatalogChangeType.VARIANT_CHANGED);
+                writer.write(index, List.of(original));
+                var latest = client.get(g -> g.index(alias).id(productId.toString()), OpenSearchProductDocument.class);
+                assertThat(latest.version()).isEqualTo(4);
+                assertThat(latest.source().variants()).hasSize(7).noneMatch(v -> removedId.equals(v.id()));
+            } finally {
+                if (client.indices().exists(r -> r.index(index)).value()) {
+                    client.indices().delete(r -> r.index(index));
+                }
+                versions.deleteById(version.id());
+                // Restore seeded rows for the other tests that share this container.
+                jdbc.update("""
+                        UPDATE product_variants SET status = 'ACTIVE' WHERE product_id = ?
+                        """, productId);
+                jdbc.update("""
+                        UPDATE product_option_values SET status = 'ACTIVE' WHERE product_option_group_id IN (
+                            SELECT id FROM product_option_groups WHERE product_id = ?
+                        )
+                        """, productId);
+                jdbc.update("""
+                        UPDATE product_attributes SET attribute_value_id = (
+                            SELECT id FROM attribute_values WHERE text_value = 'INTEL_CORE_ULTRA_5'
+                        ) WHERE product_id = ? AND attribute_id = (
+                            SELECT id FROM attribute_definitions WHERE code = 'cpu_family'
+                        )
+                        """, productId);
+                jdbc.update("DELETE FROM product_catalog_outbox WHERE product_id = ? AND catalog_revision > 1", productId);
+                jdbc.update("DELETE FROM product_catalog_change_history WHERE product_id = ? AND revision > 1", productId);
+                jdbc.update("UPDATE product_catalog_versions SET revision = 1 WHERE product_id = ?", productId);
+            }
+        }
+    }
+
+    private void synchronizeLatestEvent(OpenSearchProductSynchronizationAdapter synchronization, ProductCatalogChangeType type) {
+        Long revision = jdbc.queryForObject("""
+                SELECT catalog_revision FROM product_catalog_outbox
+                WHERE product_id = ? AND change_type = ? ORDER BY catalog_revision DESC LIMIT 1
+                """, Long.class, productId, type.name());
+        synchronization.synchronize(productId, revision);
     }
 
     private void change(String sql, ProductCatalogChangeType type) {

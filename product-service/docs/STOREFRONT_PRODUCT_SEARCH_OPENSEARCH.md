@@ -38,7 +38,9 @@
 
 ## 검색 문서 생성
 
-`OpenSearchProductDocumentMapper.toDocument(ProductEntity, long catalogRevision)`는 저장된 상품과 해당 카테고리를 검색 문서로 변환한다. 초기 적재와 변경 동기화에서 같은 매퍼를 사용한다. 호출자는 카테고리를 함께 조회하거나 유효한 persistence context 안에서 매핑해야 한다. 매퍼는 repository를 호출하거나 옵션/variant/카테고리 상품 컬렉션을 순회하지 않는다.
+전체 적재, 변경 동기화, 검증 표본 조회는 `ProductSearchDocumentAssembler`를 공유한다. 상품 묶음의 고정 사양, 변형별 선택 옵션, 변형을 각각 배치 조회한 뒤 `OpenSearchProductDocumentMapper`에 전달한다. 각 Reader의 읽기 트랜잭션 안에서 문서를 조립한다.
+
+매핑 v2의 `specifications`에는 고정 사양을 저장한다. `variants`와 `variants.attributes`는 `nested`로 선언하며, 변형에는 고정 사양과 해당 변형이 선택한 활성 옵션의 표준값을 함께 저장한다. 매핑 검증 테스트는 같은 변형에서 RAM과 가격 조건을 충족할 때만 상품이 일치하는지 확인한다.
 
 - 상품 ID, 상품 상태, 생성 시각, 양의 revision은 필수다. 카테고리가 없으면 documentReady=false인 최소 문서를 생성해 기존 검색 문서의 노출을 막는다. 카테고리가 있으면 양의 카테고리 ID, 상품 이름, 가격과 카테고리 상태를 검증한다. 잘못된 값은 `IllegalArgumentException`으로 실패한다.
 - 가격은 0 이상이며 반올림 없이 소수점 두 자리로 표현해야 한다. `12.3400`은 `12.34`로 허용하고 `12.341`은 거부한다.

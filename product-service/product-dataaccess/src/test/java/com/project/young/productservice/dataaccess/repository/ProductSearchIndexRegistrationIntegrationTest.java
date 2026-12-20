@@ -27,12 +27,16 @@ import com.project.young.productservice.dataaccess.search.ProductSearchIndexVeri
 import com.project.young.productservice.dataaccess.mapper.OpenSearchProductDocumentMapper;
 import com.project.young.productservice.dataaccess.search.ProductSearchInitialLoader;
 import com.project.young.productservice.dataaccess.search.OpenSearchProductBulkWriter;
+import com.project.young.productservice.dataaccess.search.OpenSearchProductDocument;
 import com.project.young.productservice.dataaccess.search.OpenSearchProductIndexBuildExecutionAdapter;
 import com.project.young.productservice.dataaccess.search.CrossFieldsProductQueryBuilder;
 import com.project.young.productservice.dataaccess.config.OpenSearchProductProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.hc.core5.http.HttpHost;
 import org.opensearch.client.opensearch.OpenSearchClient;
+import org.opensearch.client.opensearch._types.FieldValue;
+import org.opensearch.client.opensearch._types.query_dsl.Query;
+import org.opensearch.client.json.JsonData;
 import org.opensearch.client.json.jackson.JacksonJsonpMapper;
 import org.opensearch.client.transport.httpclient5.ApacheHttpClient5TransportBuilder;
 import java.net.URI;
@@ -262,6 +266,7 @@ class ProductSearchIndexRegistrationIntegrationTest {
             var execution = new OpenSearchProductIndexBuildExecutionAdapter(client, new ObjectMapper(), loader, verificationReader,
                     new CrossFieldsProductQueryBuilder(), new OpenSearchProductProperties(endpoint, index, 1000, 5000, 3, 10000), mappingProperties, categoryNames);
             try {
+                jdbcTemplate.update("UPDATE option_groups SET status = 'INACTIVE' WHERE name = 'color'");
                 new ProductSearchIndexBuildExecutor(workStore, execution, heartbeat, Duration.ofSeconds(60), Duration.ofSeconds(10)).runOnce();
                 var completed = service.getJob(registered.id());
                 assertThat(completed.status()).isEqualTo(ProductSearchIndexBuildStatus.SUCCEEDED);
@@ -269,12 +274,34 @@ class ProductSearchIndexRegistrationIntegrationTest {
                 assertThat(versions.findById(registered.indexVersionId()).orElseThrow().getStatus()).isEqualTo(ProductSearchIndexStatus.READY);
                 assertThat(client.indices().get(g -> g.index(index)).result().get(index).aliases()).isEmpty();
                 assertThat(client.count(c -> c.index(index)).count()).isEqualTo(completed.indexedProducts());
+                UUID laptop = jdbcTemplate.queryForObject("SELECT id FROM products WHERE name = 'Aster Air 14'", UUID.class);
+                assertThat(countLaptopWithRamAtPrice(client, index, laptop, 32, 1119)).isEqualTo(1);
+                assertThat(countLaptopWithRamAtPrice(client, index, laptop, 32, 999)).isZero();
+                assertThat(countLaptopWithRamAtPrice(client, index, laptop, 512, 1119)).isZero();
+                var document = client.get(g -> g.index(index).id(laptop.toString()), OpenSearchProductDocument.class).source();
+                assertThat(document.variants()).hasSize(8).allSatisfy(variant ->
+                        assertThat(variant.attributes()).noneMatch(attribute -> "color".equals(attribute.code())));
             } finally {
+                jdbcTemplate.update("UPDATE option_groups SET status = 'ACTIVE' WHERE name = 'color'");
                 if (client.indices().exists(e -> e.index(index)).value()) {
                     client.indices().delete(d -> d.index(index));
                 }
             }
         }
+    }
+
+    private long countLaptopWithRamAtPrice(OpenSearchClient client, String index, UUID productId,
+                                           int ram, int maxPrice) throws java.io.IOException {
+        Query ramCode = Query.of(q -> q.term(t -> t.field("variants.attributes.code").value(FieldValue.of("ram_capacity"))));
+        Query ramValue = Query.of(q -> q.term(t -> t.field("variants.attributes.numberValue").value(FieldValue.of(ram))));
+        Query sameAttribute = Query.of(q -> q.nested(n -> n.path("variants.attributes")
+                .query(a -> a.bool(b -> b.filter(ramCode, ramValue)))));
+        Query price = Query.of(q -> q.range(r -> r.field("variants.price").lte(JsonData.of(maxPrice))));
+        Query sameVariant = Query.of(q -> q.nested(n -> n.path("variants")
+                .query(v -> v.bool(b -> b.filter(sameAttribute, price)))));
+        return client.count(c -> c.index(index).query(q -> q.bool(b -> b
+                .filter(f -> f.term(t -> t.field("id").value(FieldValue.of(productId.toString()))))
+                .filter(sameVariant)))).count();
     }
 
     @Test
